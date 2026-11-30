@@ -150,8 +150,6 @@ def dr1_state(
     robot: Articulation = env.scene[asset_cfg.name]
     out: dict[str, float] = {}
     for name, act in robot.actuators.items():
-        if hasattr(act, "drive_friction"):
-            out[f"{name}_drive_friction_Nm"] = act.drive_friction.mean().item()
         if hasattr(act, "positions_delay_buffer"):
             out[f"{name}_delay_steps"] = act.positions_delay_buffer.time_lags.float().mean().item()
     bias = getattr(env, "imu_bias_rp_deg", None)
