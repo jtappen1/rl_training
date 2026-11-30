@@ -74,6 +74,7 @@ import subprocess  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 import gymnasium as gym  # noqa: E402
+import isaaclab.utils.math as math_utils  # noqa: E402
 import torch  # noqa: E402
 
 from isaaclab_rl.rsl_rl import RslRlVecEnvWrapper  # noqa: E402
@@ -335,6 +336,23 @@ def main():
     fail_kind = torch.zeros(num_envs, dtype=torch.long, device=device)
     wheel_max = torch.zeros(num_envs, device=device)
 
+    # gait signals: wheel ground contact and side slip (velocity along the wheel axle, local y)
+    contact_sensor = uenv.scene.sensors.get("contact_forces") if hasattr(uenv.scene, "sensors") else None
+    wheel_body_ids, wheel_body_names = robot.find_bodies(".*_wheel")
+    sensor_wheel_ids = []
+    if contact_sensor is not None:
+        # pair the sensor's wheel bodies with the robot's by name (the two orders need not match)
+        s_ids, s_names = contact_sensor.find_bodies(".*_wheel")
+        by_name = dict(zip(s_names, s_ids))
+        sensor_wheel_ids = [by_name[n] for n in wheel_body_names if n in by_name]
+    log_gait = bool(wheel_body_ids) and len(sensor_wheel_ids) == len(wheel_body_ids)
+    if not log_gait:
+        print("[WARN] No wheel contact sensor found: wheel_air_pct / wheel_slip_mps are not logged.")
+    W = len(wheel_body_ids)
+    contact_log = torch.zeros(T_total, num_envs, W, dtype=torch.bool, device=device) if log_gait else None
+    slip_log = torch.zeros(T_total, num_envs, W, dtype=torch.float16, device=device) if log_gait else None
+    axle_b = torch.tensor([0.0, 1.0, 0.0], device=device).expand(num_envs, W, 3).reshape(-1, 3)
+
     push_events = []  # (step, env ids, speed)
     for i, sc in enumerate(scenarios):
         if sc.perturbation.get("type") == "push":
@@ -375,6 +393,13 @@ def main():
             if wheel_term is not None:
                 w = wheel_term.processed_actions.abs().max(dim=1).values
                 wheel_max = torch.where(alive & in_window, torch.maximum(wheel_max, w), wheel_max)
+            if log_gait:
+                force = contact_sensor.data.net_forces_w[:, sensor_wheel_ids].norm(dim=-1)
+                contact_log[k] = force > S.WHEEL_CONTACT_FORCE_N
+                quat = robot.data.body_quat_w[:, wheel_body_ids].reshape(-1, 4)
+                axle_w = math_utils.quat_apply(quat, axle_b).reshape(num_envs, W, 3)
+                v = robot.data.body_lin_vel_w[:, wheel_body_ids]
+                slip_log[k] = (v * axle_w).sum(dim=-1).abs().to(torch.float16)
 
             tm = uenv.termination_manager
             terminated, time_outs = tm.terminated, tm.time_outs
@@ -401,6 +426,8 @@ def main():
             fail_kind=fail_kind[ids].cpu(),
             wheel_target_max=wheel_max[ids].cpu(),
             dt=dt,
+            wheel_contact=contact_log[:, ids].cpu() if log_gait else None,
+            wheel_slip=slip_log[:, ids].cpu() if log_gait else None,
         )
         case, hf = M.case_metrics(sc, log)
         case["spawn_origin_xyz"] = terrain.env_origins[ids[0]].tolist()

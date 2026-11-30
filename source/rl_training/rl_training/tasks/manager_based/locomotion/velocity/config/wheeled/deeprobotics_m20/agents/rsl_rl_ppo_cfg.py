@@ -77,3 +77,39 @@ class DeeproboticsM20Turn0PPORunnerCfg(DeeproboticsM20RoughPPORunnerCfg):
     def __post_init__(self):
         super().__post_init__()
         self.experiment_name = "deeprobotics_m20_turn0"
+
+
+@configclass
+class DeeproboticsM20Turn1PPORunnerCfg(DeeproboticsM20RoughPPORunnerCfg):
+    """Vendor PPO settings unchanged; separate log directory for Turn1 runs."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.experiment_name = "deeprobotics_m20_turn1"
+
+
+@configclass
+class DeeproboticsM20Turn2PPORunnerCfg(DeeproboticsM20RoughPPORunnerCfg):
+    """Vendor PPO settings unchanged; separate log directory for Turn2 runs."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.experiment_name = "deeprobotics_m20_turn2"
+
+
+@configclass
+class DeeproboticsM20Turn0HPPORunnerCfg(DeeproboticsM20RoughPPORunnerCfg):
+    """Vendor PPO settings unchanged; separate log directory for Turn0H runs."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.experiment_name = "deeprobotics_m20_turn0h"
+
+
+@configclass
+class DeeproboticsM20Stand0PPORunnerCfg(DeeproboticsM20RoughPPORunnerCfg):
+    """Vendor PPO settings unchanged; separate log directory for Stand0 runs."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.experiment_name = "deeprobotics_m20_stand0"

@@ -9,7 +9,8 @@ perturbations. This module only provides the environment side:
 
 * :class:`ScriptedVelocityCommand` - a command term that never resamples; the driver writes the commands.
 * :func:`reset_root_state_eval` - resets each env to its own origin with a per-env spawn yaw.
-* :data:`M20_EVAL_TERRAINS_CFG` - fixed tiles: flat, 15 deg slope, 10 cm stairs, 15 cm stairs, medium rough.
+* :data:`M20_EVAL_TERRAINS_CFG` - fixed tiles: flat, 15 deg slope, 10 cm stairs, 15 cm stairs, medium rough,
+  hard rough, 5 cm and 10 cm boxes.
 * :func:`configure_m20_eval` - turns any M20 rough config (vendor or DR1) into an eval config.
 * :class:`DeeproboticsM20EvalEnvCfg` - the eval task, subclassing :class:`DeeproboticsM20RoughEnvCfg`.
 """
@@ -53,6 +54,9 @@ EVAL_TERRAIN_COLUMNS = {
     "stairs_10cm": 4,
     "stairs_15cm": 5,
     "rough_medium": 6,
+    "rough_hard": 7,
+    "boxes_5cm": 8,
+    "boxes_10cm": 9,
 }
 EVAL_START_ROW = 1
 
@@ -62,7 +66,7 @@ M20_EVAL_TERRAINS_CFG = TerrainGeneratorCfg(
     size=(EVAL_TILE_SIZE, EVAL_TILE_SIZE),
     border_width=20.0,
     num_rows=EVAL_NUM_ROWS,
-    num_cols=7,
+    num_cols=10,
     horizontal_scale=0.1,
     vertical_scale=0.005,
     slope_threshold=0.75,
@@ -86,6 +90,18 @@ M20_EVAL_TERRAINS_CFG = TerrainGeneratorCfg(
         # "medium": half of the vendor training maximum (noise_range up to 0.16 m)
         "rough_medium": terrain_gen.HfRandomUniformTerrainCfg(
             proportion=1.0, noise_range=(0.01, 0.08), noise_step=0.01, border_width=0.25
+        ),
+        # rough_turning test tiles (appended so the columns above keep their index and their generated heights)
+        # "hard": the vendor training maximum
+        "rough_hard": terrain_gen.HfRandomUniformTerrainCfg(
+            proportion=1.0, noise_range=(0.01, 0.16), noise_step=0.01, border_width=0.25
+        ),
+        # random box grid like the training "boxes" tiles; small centre platform so the wheels stand on boxes
+        "boxes_5cm": terrain_gen.MeshRandomGridTerrainCfg(
+            proportion=1.0, grid_width=0.45, grid_height_range=(0.05, 0.05), platform_width=0.5
+        ),
+        "boxes_10cm": terrain_gen.MeshRandomGridTerrainCfg(
+            proportion=1.0, grid_width=0.45, grid_height_range=(0.10, 0.10), platform_width=0.5
         ),
     },
 )

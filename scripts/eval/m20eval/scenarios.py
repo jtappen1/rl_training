@@ -25,7 +25,10 @@ KNEE_TORQUE_LIMIT = 76.4  # N*m, compared with the p99 of per-env knee peaks
 ACTION_HF_CUTOFF_HZ = 10.0
 RISE_SMOOTHING_S = 0.1  # centred moving average before detecting the 10 % / 90 % crossings
 
-TESTS = ("linear_tracking", "yaw_tracking", "step_response", "standstill", "robustness", "terrain")
+TESTS = ("linear_tracking", "yaw_tracking", "step_response", "standstill", "robustness", "terrain", "rough_turning")
+ROUGH_TURNING_TERRAINS = ("flat", "rough_medium", "rough_hard", "boxes_5cm", "boxes_10cm")
+ROUGH_TURNING_WZ = (1.0, 1.5)
+WHEEL_CONTACT_FORCE_N = 1.0  # a wheel is airborne when its contact force is below this
 
 
 @dataclass
@@ -115,6 +118,14 @@ def build_scenarios(tests: tuple[str, ...] | list[str] = TESTS) -> list[Scenario
     if "terrain" in tests:
         for tile in ("slope_15deg", "stairs_10cm", "stairs_15cm", "rough_medium"):
             scenarios.append(Scenario("terrain", tile, "hold", [(HOLD_S, (1.0, 0.0, 0.0))], terrain=tile))
+
+    if "rough_turning" in tests:
+        # turn in place on the tile centre: does skid-steer still work when the wheels can catch?
+        for tile in ROUGH_TURNING_TERRAINS:
+            for wz in ROUGH_TURNING_WZ:
+                scenarios.append(
+                    Scenario("rough_turning", f"{tile}_wz_{_fmt(wz)}", "hold", [(HOLD_S, (0.0, 0.0, wz))], terrain=tile)
+                )
 
     return scenarios
 

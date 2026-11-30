@@ -67,6 +67,50 @@ gym.register(
     },
 )
 
+# Turn1: Turn0 + tighter yaw tracking, 20 % turn-in-place commands, 5-step policy observation history.
+gym.register(
+    id="Rough-Deeprobotics-M20-Turn1-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.turn1_env_cfg:DeeproboticsM20Turn1EnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn1PPORunnerCfg",
+    },
+)
+
+# Turn2: Turn1 with the Turn0 yaw kernel + a turn-in-place stepping reward on rough ground only.
+gym.register(
+    id="Rough-Deeprobotics-M20-Turn2-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.turn2_env_cfg:DeeproboticsM20Turn2EnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn2PPORunnerCfg",
+    },
+)
+
+# Turn0H: Turn0 + 5-step policy observation history only (history ablation).
+gym.register(
+    id="Rough-Deeprobotics-M20-Turn0H-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.turn0h_env_cfg:DeeproboticsM20Turn0HEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn0HPPORunnerCfg",
+    },
+)
+
+# Stand0: Turn0 (no history) + standstill penalty on the wheel velocity target instead of wheel speed.
+gym.register(
+    id="Rough-Deeprobotics-M20-Stand0-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.stand0_env_cfg:DeeproboticsM20Stand0EnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Stand0PPORunnerCfg",
+    },
+)
+
 # Evaluation tasks (docs/plans/M20_Evaluation_Suite.md). scripts/eval/m20_eval.py builds its config from
 # any M20 rough task instead; these ids are for running the eval config directly (e.g. with play.py).
 gym.register(

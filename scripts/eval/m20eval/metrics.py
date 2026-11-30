@@ -32,6 +32,8 @@ class ScenarioLog:
     fail_kind: torch.Tensor  # (n,) FAIL_NONE / FAIL_FELL / FAIL_OOB
     wheel_target_max: torch.Tensor  # (n,) max |wheel velocity target| after settle (rad/s)
     dt: float
+    wheel_contact: torch.Tensor | None = None  # (T, n, W) bool, wheel touching the ground
+    wheel_slip: torch.Tensor | None = None  # (T, n, W) |wheel velocity along its axle| (m/s)
 
 
 def stats(x: torch.Tensor) -> dict | None:
@@ -143,6 +145,16 @@ def case_metrics(sc: S.Scenario, log: ScenarioLog) -> tuple[dict, dict]:
         out["ss_err_wz"] = stats(err[:, 2])
         err_xy = torch.linalg.norm(vel[h0:h1, :, :2] - cmd[h0:h1, :, :2], dim=-1).mean(dim=0)
         out["hold_err_xy"] = stats(err_xy)  # full-hold mean |v_xy - cmd_xy|, used by the robustness test
+
+        # gait: how often wheels are lifted, and how fast the grounded ones slide sideways (skid-steer)
+        if log.wheel_contact is not None and log.wheel_slip is not None:
+            contact = log.wheel_contact[w0:h1, valid].float()  # (L, n_valid, W)
+            slip = log.wheel_slip[w0:h1, valid].float()
+            out["wheel_air_pct"] = stats(100.0 * (1.0 - contact).mean(dim=(0, 2)))
+            n_contact = contact.sum(dim=(0, 2))
+            slip_mean = (slip * contact).sum(dim=(0, 2)) / n_contact.clamp(min=1.0)
+            slip_mean[n_contact == 0] = float("nan")
+            out["wheel_slip_mps"] = stats(slip_mean)
 
         disp = pos[h1 - 1] - pos[h0 - 1]
         if sc.kind == "standstill":

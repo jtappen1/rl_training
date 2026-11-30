@@ -207,7 +207,7 @@ def test_merge_parts_equals_single_run(tmp_path):
     full = _fake_result(0.9)
     # robustness and its reference case (linear_tracking) in different parts
     a = _subset(full, ["linear_tracking", "yaw_tracking", "standstill"])
-    b = _subset(full, ["robustness", "step_response", "terrain"])
+    b = _subset(full, ["robustness", "step_response", "terrain", "rough_turning"])
     assert b["cases"]["robustness"]["push_0.5mps"]["tracking_err_increase"] is None
     merged = R.merge([a, b])
     assert merged["scored"].keys() == full["scored"].keys()

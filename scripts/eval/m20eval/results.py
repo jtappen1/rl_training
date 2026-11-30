@@ -168,6 +168,8 @@ def finalize(result: dict) -> dict:
             s["mean_ss_err_wz"] = _mean([_get(c, "ss_err_wz", "mean") for c in tc.values()])
         elif test == "terrain":
             s["mean_success_pct"] = _mean([c.get("success_pct") for c in tc.values()])
+        elif test == "rough_turning":
+            s["mean_ss_err_wz"] = _mean([_get(c, "ss_err_wz", "mean") for c in tc.values()])
         elif test == "robustness":
             s["mean_tracking_err_increase"] = _mean([c.get("tracking_err_increase") for c in tc.values()])
         summary[test] = s
@@ -229,6 +231,15 @@ def scored_metrics(result: dict) -> dict:
     for case, c in cases.get("terrain", {}).items():
         add(f"terrain.{case}.success_pct", c.get("success_pct"), "higher", "%")
         add(f"terrain.{case}.ss_err_vx", _get(c, "ss_err_vx", "mean"), "lower", "m/s")
+
+    for case, c in cases.get("rough_turning", {}).items():
+        add(f"rough_turning.{case}.survival_pct", c.get("survival_pct"), "higher", "%")
+        add(f"rough_turning.{case}.ss_err_wz", _get(c, "ss_err_wz", "mean"), "lower", "rad/s")
+        # "higher" = more stepping, the goal on rough ground; on flat it is descriptive only
+        add(f"rough_turning.{case}.wheel_air_pct", _get(c, "wheel_air_pct", "mean"), "higher", "%")
+        add(f"rough_turning.{case}.wheel_slip_mps", _get(c, "wheel_slip_mps", "mean"), "lower", "m/s")
+    if "rough_turning" in summary:
+        add("rough_turning.mean_ss_err_wz", summary["rough_turning"].get("mean_ss_err_wz"), "lower", "rad/s")
 
     hw = _get(result, "hardware", "overall")
     if hw:

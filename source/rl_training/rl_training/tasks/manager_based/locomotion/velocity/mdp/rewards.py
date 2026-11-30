@@ -1234,11 +1234,13 @@ def feet_air_time_ang_z_cmd_M20(
     foot_height_threshold: float = 0.05,
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
     lin_cmd_max: float | None = None,
+    state_name: str = "_feet_air_time_ang_z_height_state",
 ) -> torch.Tensor:
     """Air-time reward gated by yaw command and minimum foot clearance.
 
     If ``lin_cmd_max`` is set, the reward is also gated to ||cmd_xy|| < lin_cmd_max (turning in place), so
     arcs driven with a yaw-rate command are not rewarded for stepping. Default None = vendor behaviour.
+    ``state_name`` is the env attribute holding the per-foot height state (one per reward term).
     """
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
     asset: RigidObject = env.scene[asset_cfg.name]
@@ -1248,7 +1250,6 @@ def feet_air_time_ang_z_cmd_M20(
     in_contact = contact_sensor.data.current_contact_time[:, sensor_cfg.body_ids] > 0.0
 
     foot_height = asset.data.body_pos_w[:, asset_cfg.body_ids, 2] - env.scene.env_origins[:, 2].unsqueeze(1)
-    state_name = "_feet_air_time_ang_z_height_state"
     state = getattr(env, state_name, None)
     if state is None or state["ground_height"].shape != foot_height.shape:
         state = {
@@ -1271,6 +1272,64 @@ def feet_air_time_ang_z_cmd_M20(
     if lin_cmd_max is not None:
         reward *= torch.linalg.norm(command[:, :2], dim=1) < lin_cmd_max
     return reward * get_gait_level_tensor(env)
+
+def terrain_roughness(env: ManagerBasedRLEnv, sensor_cfg: SceneEntityCfg) -> torch.Tensor:
+    """Mean |second difference| (m) of the height scan grid, along x and y. Planes (incl. slopes) give ~0.
+
+    Expects a yaw-aligned ``GridPatternCfg`` scanner with the default "xy" ordering (x varies fastest).
+    """
+    sensor: RayCaster = env.scene[sensor_cfg.name]
+    pattern = sensor.cfg.pattern_cfg
+    # same point count as isaaclab's grid_pattern (torch.arange with a 1e-9 end margin)
+    nx = len(torch.arange(-pattern.size[0] / 2, pattern.size[0] / 2 + 1.0e-9, pattern.resolution))
+    ny = len(torch.arange(-pattern.size[1] / 2, pattern.size[1] / 2 + 1.0e-9, pattern.resolution))
+    h = sensor.data.ray_hits_w[..., 2]
+    valid = torch.isfinite(h) & (torch.abs(h) <= 1e6)
+    h = torch.where(valid, h, torch.zeros_like(h)).view(-1, ny, nx)
+    valid = valid.view(-1, ny, nx)
+    dx = (h[:, :, :-2] - 2.0 * h[:, :, 1:-1] + h[:, :, 2:]).abs()
+    vx = valid[:, :, :-2] & valid[:, :, 1:-1] & valid[:, :, 2:]
+    dy = (h[:, :-2, :] - 2.0 * h[:, 1:-1, :] + h[:, 2:, :]).abs()
+    vy = valid[:, :-2, :] & valid[:, 1:-1, :] & valid[:, 2:, :]
+    total = (dx * vx).sum(dim=(1, 2)) + (dy * vy).sum(dim=(1, 2))
+    count = vx.sum(dim=(1, 2)) + vy.sum(dim=(1, 2))
+    return total / count.clamp(min=1)
+
+
+def feet_air_time_turn_rough(
+    env: ManagerBasedRLEnv,
+    command_name: str,
+    sensor_cfg: SceneEntityCfg,
+    height_sensor_cfg: SceneEntityCfg,
+    threshold: float = 0.2,
+    cmd_threshold: float = 0.1,
+    lin_cmd_max: float = 0.5,
+    foot_height_threshold: float = 0.03,
+    rough_lo: float = 0.005,
+    rough_hi: float = 0.02,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """Turn-in-place stepping reward (same as :func:`feet_air_time_ang_z_cmd_M20`) paid only on rough ground.
+
+    Scaled by a ramp of :func:`terrain_roughness`: 0 below ``rough_lo``, 1 above ``rough_hi`` (metres of
+    mean |second difference| of the height scan). Flat ground and smooth slopes give 0, so skid-steer stays free
+    there; bumps, boxes and steps open the reward.
+    """
+    reward = feet_air_time_ang_z_cmd_M20(
+        env,
+        command_name=command_name,
+        sensor_cfg=sensor_cfg,
+        threshold=threshold,
+        cmd_threshold=cmd_threshold,
+        foot_height_threshold=foot_height_threshold,
+        asset_cfg=asset_cfg,
+        lin_cmd_max=lin_cmd_max,
+        state_name="_feet_air_time_turn_rough_state",
+    )
+    rough = terrain_roughness(env, height_sensor_cfg)
+    scale = ((rough - rough_lo) / max(rough_hi - rough_lo, 1e-6)).clamp(0.0, 1.0)
+    return reward * scale
+
 
 def feet_air_time_including_ang_z(
     env: ManagerBasedRLEnv, command_name: str, sensor_cfg: SceneEntityCfg, threshold: float
@@ -1481,3 +1540,19 @@ def bad_orientation_penalty(
     asset: RigidObject = env.scene[asset_cfg.name]
     bad = (asset.data.projected_gravity_b[:, 2] > 0) | (asset.data.projected_gravity_b[:, :2].abs() > 0.7).any(-1)
     return bad.float()
+
+def wheel_target_standstill(
+    env: ManagerBasedRLEnv,
+    command_name: str,
+    action_name: str = "joint_vel",
+    command_threshold: float = 0.1,
+) -> torch.Tensor:
+    """Sum over wheels of |wheel velocity target| (rad/s, processed action) when the command is ~zero.
+
+    Penalizes the target the robot's wheel PD loop receives, not the measured wheel speed: in sim a stalled
+    wheel can hold a non-zero target without moving, which on hardware becomes standstill creep. The command
+    norm includes the yaw rate, so turn-in-place commands are not affected.
+    """
+    target = env.action_manager.get_term(action_name).processed_actions
+    still = torch.linalg.norm(env.command_manager.get_command(command_name), dim=1) < command_threshold
+    return torch.sum(torch.abs(target), dim=1) * still
