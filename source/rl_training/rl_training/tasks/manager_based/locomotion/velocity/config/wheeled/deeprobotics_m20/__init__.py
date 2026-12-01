@@ -110,3 +110,14 @@ gym.register(
         "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn1bPPORunnerCfg",
     },
 )
+
+# Turn1bC: Turn1b with a re-balanced command mix (more turn in place, more heading in the general pool).
+gym.register(
+    id="Rough-Deeprobotics-M20-Turn1bC-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.turn1bc_env_cfg:DeeproboticsM20Turn1bCEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn1bCPPORunnerCfg",
+    },
+)
