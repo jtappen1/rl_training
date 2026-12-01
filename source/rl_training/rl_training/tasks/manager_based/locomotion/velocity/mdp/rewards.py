@@ -1120,6 +1120,23 @@ def ang_vel_xy_l2(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntit
     return reward
 
 
+def ang_vel_xy_l1(
+    env: ManagerBasedRLEnv,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    scale_by_gait_level: bool = False,
+) -> torch.Tensor:
+    """Penalize xy-axis base angular velocity using an L1 kernel (|wx| + |wy|).
+
+    Unlike the L2 version, the gradient does not vanish near zero, so small wobble is still penalised.
+    With ``scale_by_gait_level`` the penalty ramps in with the terrain curriculum (see ``gait_level``).
+    """
+    asset: RigidObject = env.scene[asset_cfg.name]
+    reward = torch.sum(torch.abs(asset.data.root_ang_vel_b[:, :2]), dim=1)
+    if scale_by_gait_level:
+        reward = reward * get_gait_level_tensor(env)
+    return reward
+
+
 def ang_vel_z_l2_lateral_cmd(
     env: ManagerBasedRLEnv,
     command_name: str,

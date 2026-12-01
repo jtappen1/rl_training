@@ -88,3 +88,25 @@ gym.register(
         "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20RoughPPORunnerCfg",
     },
 )
+
+# Turn1: Turn0 with L1 (instead of L2) base roll/pitch-rate penalty.
+gym.register(
+    id="Rough-Deeprobotics-M20-Turn1-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.turn1_env_cfg:DeeproboticsM20Turn1EnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn1PPORunnerCfg",
+    },
+)
+
+# Turn1b: Turn1 with the L1 roll/pitch-rate penalty at the paper's weight (-0.4 instead of -1.2).
+gym.register(
+    id="Rough-Deeprobotics-M20-Turn1b-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.turn1b_env_cfg:DeeproboticsM20Turn1bEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn1bPPORunnerCfg",
+    },
+)

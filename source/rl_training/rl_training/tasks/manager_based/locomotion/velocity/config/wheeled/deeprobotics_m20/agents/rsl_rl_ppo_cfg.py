@@ -77,3 +77,17 @@ class DeeproboticsM20Turn0PPORunnerCfg(DeeproboticsM20RoughPPORunnerCfg):
     def __post_init__(self):
         super().__post_init__()
         self.experiment_name = "deeprobotics_m20_turn0"
+
+
+@configclass
+class DeeproboticsM20Turn1PPORunnerCfg(DeeproboticsM20Turn0PPORunnerCfg):
+    def __post_init__(self):
+        super().__post_init__()
+        self.experiment_name = "deeprobotics_m20_turn1"
+
+
+@configclass
+class DeeproboticsM20Turn1bPPORunnerCfg(DeeproboticsM20Turn1PPORunnerCfg):
+    def __post_init__(self):
+        super().__post_init__()
+        self.experiment_name = "deeprobotics_m20_turn1b"
