@@ -77,3 +77,48 @@ class DeeproboticsM20Turn0PPORunnerCfg(DeeproboticsM20RoughPPORunnerCfg):
     def __post_init__(self):
         super().__post_init__()
         self.experiment_name = "deeprobotics_m20_turn0"
+
+
+@configclass
+class DeeproboticsM20History0PPORunnerCfg(DeeproboticsM20Turn0PPORunnerCfg):
+    """Turn0 + 1D-CNN history encoder (50 frames -> 16-dim latent) on the actor."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.experiment_name = "deeprobotics_m20_history0"
+        self.obs_groups = {"actor": ["policy", "history"], "critic": ["critic"]}
+        self.actor = dict(
+            class_name="rl_training.rsl_rl.models.history_encoder:HistoryEncoderModel",
+            hidden_dims=[512, 256, 128],
+            activation="elu",
+            obs_normalization=False,
+            distribution_cfg=dict(class_name="GaussianDistribution", init_std=1.0, std_type="log"),
+            selected_obs_group="history",
+            encoder_cfg=dict(
+                channels=[32, 32, 32],
+                kernel_sizes=[8, 5, 5],
+                strides=[4, 1, 1],
+                hidden_sizes=[],
+                output_size=16,
+                projection_dim=32,
+                nonlinearity="elu",
+                latent_norm=False,  # History0 was trained without the LayerNorm on z; keeps its checkpoints loadable
+            ),
+        )
+        # plain dict: this repo's train.py passes actor/critic dicts through as-is, and RslRlMLPModelCfg
+        # would serialize its legacy fields (stochastic, init_noise_std, ...) which MLPModel rejects
+        self.critic = dict(class_name="MLPModel", hidden_dims=[512, 256, 128], activation="elu", obs_normalization=False)
+
+
+@configclass
+class DeeproboticsM20History1PPORunnerCfg(DeeproboticsM20History0PPORunnerCfg):
+    """History0 + LayerNorm on the 16-dim latent.
+
+    History0's adaptive LR ran ~40% below Turn0's (289 iterations at the 1e-5 floor vs 8): encoder updates shifted the
+    unbounded latent and spiked the policy KL. LayerNorm keeps z at a fixed scale.
+    """
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.experiment_name = "deeprobotics_m20_history1"
+        self.actor["encoder_cfg"]["latent_norm"] = True

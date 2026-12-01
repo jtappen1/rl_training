@@ -240,8 +240,11 @@ def configure_m20_eval(cfg: DeeproboticsM20RoughEnvCfg, randomize: bool, episode
             },
         )
 
-    # -- observation noise
-    cfg.observations.policy.enable_corruption = randomize
+    # -- observation noise (also the obs-history group of history-encoder tasks, e.g. History0)
+    for group_name in ("policy", "history"):
+        group = getattr(cfg.observations, group_name, None)
+        if group is not None:
+            group.enable_corruption = randomize
 
     # -- actuators: delay buffers long enough for the latency test (the driver sets the lags)
     for actuator in cfg.scene.robot.actuators.values():

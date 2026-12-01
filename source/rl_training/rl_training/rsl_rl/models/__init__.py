@@ -4,5 +4,6 @@
 """Custom RSL-RL models."""
 
 from .encoder_model import Conv2dHeadModel, EncoderModel, EncoderMoEModel
+from .history_encoder import Conv1dEncoder, HistoryEncoderModel
 
-__all__ = ["Conv2dHeadModel", "EncoderModel", "EncoderMoEModel"]
+__all__ = ["Conv2dHeadModel", "EncoderModel", "EncoderMoEModel", "Conv1dEncoder", "HistoryEncoderModel"]

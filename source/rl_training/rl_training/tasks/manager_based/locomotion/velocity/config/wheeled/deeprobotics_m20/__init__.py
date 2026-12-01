@@ -67,6 +67,28 @@ gym.register(
     },
 )
 
+# History0: Adds a CNN encoder and turns a ~(1s) history into a compact latent that is added to the observation space.
+gym.register(
+    id="Rough-Deeprobotics-M20-History0-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.history0_env_cfg:DeeproboticsM20History0EnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20History0PPORunnerCfg",
+    },
+)
+
+# History1: History0 + LayerNorm on the encoder latent (History0 had KL spikes -> adaptive LR ~40% lower than Turn0).
+gym.register(
+    id="Rough-Deeprobotics-M20-History1-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.history0_env_cfg:DeeproboticsM20History0EnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20History1PPORunnerCfg",
+    },
+)
+
 # Evaluation tasks (docs/plans/M20_Evaluation_Suite.md). scripts/eval/m20_eval.py builds its config from
 # any M20 rough task instead; these ids are for running the eval config directly (e.g. with play.py).
 gym.register(

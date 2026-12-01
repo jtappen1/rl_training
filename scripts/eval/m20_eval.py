@@ -182,6 +182,9 @@ def load_policy(path: str, env: RslRlVecEnvWrapper, task: str, device: str):
     train_cfg = agent_cfg.to_dict()
     if version.parse(metadata.version("rsl-rl-lib")) >= version.parse("5.0.0"):
         train_cfg = cli_args.convert_rsl_rl_cfg_dict(train_cfg)
+    # The runner allocates PPO rollout storage (num_steps_per_env x num_envs x obs) that eval never uses; with large
+    # obs (e.g. a 50-frame history) at 14k randomized-pass envs that alone is ~4 GB. One step keeps it tiny.
+    train_cfg["num_steps_per_env"] = 1
     runner = OnPolicyRunner(env, train_cfg, log_dir=None, device=device)
     runner.load(path)
     # the inference policy returns the action mean (deterministic)
