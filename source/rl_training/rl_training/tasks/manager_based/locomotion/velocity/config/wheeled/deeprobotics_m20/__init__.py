@@ -121,3 +121,26 @@ gym.register(
         "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn1bCPPORunnerCfg",
     },
 )
+
+# Turn2: Turn0 with a load-aware wheel scrub penalty (replaces slip speed) and a light diagonal-lift hint
+# when turning in place.
+gym.register(
+    id="Rough-Deeprobotics-M20-Turn2-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.turn2_env_cfg:DeeproboticsM20Turn2EnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn2PPORunnerCfg",
+    },
+)
+
+# Turn2T: Turn2 with a 4x stronger leg torque penalty (joint_torques_l2 -2.5e-5 -> -1e-4).
+gym.register(
+    id="Rough-Deeprobotics-M20-Turn2T-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.turn2t_env_cfg:DeeproboticsM20Turn2TEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn2TPPORunnerCfg",
+    },
+)

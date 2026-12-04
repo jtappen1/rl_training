@@ -809,6 +809,37 @@ def wheel_lateral_slip(
     return reward
 
 
+def wheel_scrub_power(
+    env: ManagerBasedRLEnv,
+    sensor_cfg: SceneEntityCfg,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    axle_axis: tuple[float, float, float] = (0.0, 1.0, 0.0),
+    max_force: float = 300.0,
+    scale_by_gait_level: bool = True,
+) -> torch.Tensor:
+    """Penalize the power lost to wheels scrubbing sideways: sum over wheels of |F_axle| * |v_axle| (W).
+
+    Load-aware version of ``wheel_lateral_slip``. At a given turn rate the side-slip speed is fixed by geometry,
+    but the side force (friction) scales with the load on the wheel, so this term falls when the policy unloads
+    or briefly lifts the wheels that scrub, while rolling (no axle-direction motion) stays free.
+    ``max_force`` clips impact spikes of the contact force. ``axle_axis`` is the axle in the wheel body frame.
+    """
+    contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
+    asset: Articulation = env.scene[asset_cfg.name]
+
+    quat = asset.data.body_quat_w[:, asset_cfg.body_ids]  # (N, B, 4)
+    axle_b = torch.tensor(axle_axis, device=env.device, dtype=quat.dtype).expand(quat.shape[:-1] + (3,))
+    axle_w = math_utils.quat_apply(quat.reshape(-1, 4), axle_b.reshape(-1, 3)).reshape(axle_b.shape)
+    vel = asset.data.body_lin_vel_w[:, asset_cfg.body_ids]  # wheel centre velocity (N, B, 3)
+    force = contact_sensor.data.net_forces_w[:, sensor_cfg.body_ids]  # (N, B, 3)
+    slip = torch.abs(torch.sum(vel * axle_w, dim=-1))
+    side_force = torch.abs(torch.sum(force * axle_w, dim=-1)).clamp(max=max_force)
+    reward = torch.sum(side_force * slip, dim=1)
+    if scale_by_gait_level:
+        reward = reward * get_gait_level_tensor(env)
+    return reward
+
+
 def feet_slide_ang_z_cmd(
     env: ManagerBasedRLEnv,
     command_name: str,
@@ -1339,6 +1370,7 @@ def rotation_gait_status(
     target_height: float = 0.05,
     lin_vel_threshold: float = 0.5,
     ang_vel_threshold: float = 0.05,
+    require_air: bool = False,
 ) -> torch.Tensor:
     """Reward alternating contact pattern during rotation.
 
@@ -1347,6 +1379,9 @@ def rotation_gait_status(
     by at least `target_height` above the grounded group.
 
     Groups are diagonal leg pairs (e.g., FL+HR vs FR+HL).
+
+    ``require_air``: the lifted group must also be out of contact. Without it, on rough ground a grounded
+    pair standing on a bump can count as "lifted" when ``target_height`` is small.
     """
     # Cache body IDs on first call
     cache_key = "_rotation_gait_status_cache"
@@ -1395,6 +1430,10 @@ def rotation_gait_status(
     # Pattern 2: Group B grounded, Group A lifted
     b_grounded = group_b_contact.all(dim=1).float()  # [N]
     pattern_2 = b_grounded * (mean_z_a - mean_z_b > target_height).float()
+
+    if require_air:
+        pattern_1 = pattern_1 * (~group_b_contact).all(dim=1).float()
+        pattern_2 = pattern_2 * (~group_a_contact).all(dim=1).float()
 
     # Reward is max of either valid pattern
     reward = torch.maximum(pattern_1, pattern_2)
