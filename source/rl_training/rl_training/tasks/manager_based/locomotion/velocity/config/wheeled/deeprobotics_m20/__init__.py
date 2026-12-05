@@ -144,3 +144,25 @@ gym.register(
         "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn2TPPORunnerCfg",
     },
 )
+
+# Turn2T2: Turn2 with a 2x stronger leg torque penalty (joint_torques_l2 -2.5e-5 -> -5e-5), between Turn2 and Turn2T.
+gym.register(
+    id="Rough-Deeprobotics-M20-Turn2T2-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.turn2t2_env_cfg:DeeproboticsM20Turn2T2EnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn2T2PPORunnerCfg",
+    },
+)
+
+# Turn2TN: Turn2T without the diagonal-lift hint and with action_smooth_l2 -0.025 -> -0.0375.
+gym.register(
+    id="Rough-Deeprobotics-M20-Turn2TN-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.turn2tn_env_cfg:DeeproboticsM20Turn2TNEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn2TNPPORunnerCfg",
+    },
+)
