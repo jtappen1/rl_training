@@ -166,3 +166,14 @@ gym.register(
         "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn2TNPPORunnerCfg",
     },
 )
+
+# Turn2TS: Turn2T with a 1.5x stronger action-smoothness penalty (action_smooth_l2 -0.025 -> -0.0375).
+gym.register(
+    id="Rough-Deeprobotics-M20-Turn2TS-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.turn2ts_env_cfg:DeeproboticsM20Turn2TSEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn2TSPPORunnerCfg",
+    },
+)
