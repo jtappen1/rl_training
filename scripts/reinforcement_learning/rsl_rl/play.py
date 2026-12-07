@@ -61,7 +61,7 @@ app_launcher = AppLauncher(args_cli)
 simulation_app = app_launcher.app
 
 # import after SimulationApp is created to avoid early Omniverse/pxr imports
-from rl_utils import camera_follow
+from rl_utils import VelocityPanel, camera_follow
 
 """Check for minimum supported RSL-RL version."""
 
@@ -228,9 +228,13 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             omega_z_sensitivity=env_cfg.commands.base_velocity.ranges.ang_vel_z[1],
         )
         controller = Se2Keyboard(config)
-        env_cfg.observations.policy.velocity_commands = ObsTerm(
-            func=lambda env: torch.tensor(controller.advance(), dtype=torch.float32).unsqueeze(0).to(env.device),
-        )
+        keyboard_command = [0.0, 0.0, 0.0]  # last (vx, vy, wz) sent to the policy, shown in the velocity panel
+
+        def _keyboard_velocity_command(env):
+            keyboard_command[:] = [float(x) for x in controller.advance()]
+            return torch.tensor(keyboard_command, dtype=torch.float32).unsqueeze(0).to(env.device)
+
+        env_cfg.observations.policy.velocity_commands = ObsTerm(func=_keyboard_velocity_command)
 
     # specify directory for logging experiments
     log_root_path = os.path.join("logs", "rsl_rl", agent_cfg.experiment_name)
@@ -406,6 +410,8 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     if args_cli.show_depth:
         print("[INFO] Processed depth display enabled for environment 0.")
 
+    velocity_panel = VelocityPanel(dt) if args_cli.keyboard else None
+
     timestep = 0
     # simulate environment
     while simulation_app.is_running():
@@ -507,6 +513,8 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
 
         if args_cli.keyboard:
             camera_follow(env)
+            robot = env.unwrapped.scene["robot"]
+            velocity_panel.update(keyboard_command, robot.data.root_lin_vel_b[0], robot.data.root_ang_vel_b[0])
 
         # time delay for real-time evaluation
         sleep_time = dt - (time.time() - start_time)
