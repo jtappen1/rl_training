@@ -455,6 +455,7 @@ def main():
                 "friction": "robot friction 0.35 on ground friction 1.0 (multiply)",
                 "tracking_err_increase": "full-hold mean |v_xy - cmd_xy| minus the same for linear_tracking/vx_+1.00 of this pass",
                 "terrain_success": f"survived and progressed >= {S.TERRAIN_MIN_PROGRESS:.0%} of the commanded distance",
+                "terrain_turn": f"turn in place on rough_medium from standstill; success = survived and turned >= {S.TURN_MIN_FRACTION:.0%} of the commanded yaw angle over the hold; turned_pct = signed yaw turned / commanded; drift = |xy displacement|; excluded from overall hardware metrics",
                 "survival": "no termination (fall); out-of-bounds envs are excluded",
                 "torque": "computed (pre-clip) torque peaks; knee gate = 99th percentile of per-env knee peaks in the worst test; RMS of applied torque; at limit = |computed| >= effort limit; physics rate, until a fall",
                 "action_hf_power": f"share of mean-removed raw action power above {S.ACTION_HF_CUTOFF_HZ} Hz, surviving envs",

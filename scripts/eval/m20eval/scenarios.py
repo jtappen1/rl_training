@@ -20,12 +20,16 @@ SS_WINDOW_S = 5.0  # steady state = last 5 s of a 10 s hold
 STANDSTILL_S = 20.0
 PUSH_AT_S = 3.0  # push time after the start of the hold
 TERRAIN_MIN_PROGRESS = 0.5  # terrain success: alive and >= 50 % of the commanded distance covered
+TURN_MIN_FRACTION = 0.5  # terrain_turn success: alive and >= 50 % of the commanded yaw angle turned
 STANDSTILL_WHEEL_LIMIT = 0.5  # rad/s
 KNEE_TORQUE_LIMIT = 76.4  # N*m, compared with the p99 of per-env knee peaks
 ACTION_HF_CUTOFF_HZ = 10.0
 RISE_SMOOTHING_S = 0.1  # centred moving average before detecting the 10 % / 90 % crossings
 
-TESTS = ("linear_tracking", "yaw_tracking", "step_response", "standstill", "robustness", "terrain")
+TESTS = ("linear_tracking", "yaw_tracking", "step_response", "standstill", "robustness", "terrain", "terrain_turn")
+# tests left out of the overall hardware metrics (kept in hardware.per_test), so adding them does not move the
+# existing torque gates
+HARDWARE_EXCLUDED_TESTS = ("terrain_turn",)
 
 
 @dataclass
@@ -115,6 +119,15 @@ def build_scenarios(tests: tuple[str, ...] | list[str] = TESTS) -> list[Scenario
     if "terrain" in tests:
         for tile in ("slope_15deg", "stairs_10cm", "stairs_15cm", "rough_medium"):
             scenarios.append(Scenario("terrain", tile, "hold", [(HOLD_S, (1.0, 0.0, 0.0))], terrain=tile))
+
+    if "terrain_turn" in tests:
+        # turn in place on rough ground, starting from the settled standstill (so the hold includes the start
+        # of the turn); compare with yaw_tracking/wz_* on flat ground
+        for wz in (0.5, 1.0, 2.0):
+            scenarios.append(
+                Scenario("terrain_turn", f"rough_medium_wz_{_fmt(wz)}", "hold", [(HOLD_S, (0.0, 0.0, wz))],
+                         terrain="rough_medium")
+            )
 
     return scenarios
 
