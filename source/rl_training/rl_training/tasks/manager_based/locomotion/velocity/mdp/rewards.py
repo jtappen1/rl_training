@@ -124,6 +124,7 @@ def _get_action_term_slice(env: ManagerBasedRLEnv, action_term_name: str) -> sli
         )
     return cache[action_term_name]
 
+
 def contact_forces(env: ManagerBasedRLEnv, threshold: float, sensor_cfg: SceneEntityCfg) -> torch.Tensor:
     """Penalize contact force violations (curriculum-scaled by gait_level)."""
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
@@ -584,8 +585,6 @@ def feet_air_time_variance_penalty(env: ManagerBasedRLEnv, sensor_cfg: SceneEnti
     return reward
 
 
-
-
 def feet_contact(
     env: ManagerBasedRLEnv, command_name: str, expect_contact_num: int, sensor_cfg: SceneEntityCfg
 ) -> torch.Tensor:
@@ -804,37 +803,6 @@ def wheel_lateral_slip(
     vel = asset.data.body_lin_vel_w[:, asset_cfg.body_ids]  # wheel centre velocity (N, B, 3)
     slip = torch.abs(torch.sum(vel * axle_w, dim=-1))
     reward = torch.sum(slip * contacts, dim=1)
-    if scale_by_gait_level:
-        reward = reward * get_gait_level_tensor(env)
-    return reward
-
-
-def wheel_scrub_power(
-    env: ManagerBasedRLEnv,
-    sensor_cfg: SceneEntityCfg,
-    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
-    axle_axis: tuple[float, float, float] = (0.0, 1.0, 0.0),
-    max_force: float = 300.0,
-    scale_by_gait_level: bool = True,
-) -> torch.Tensor:
-    """Penalize the power lost to wheels scrubbing sideways: sum over wheels of |F_axle| * |v_axle| (W).
-
-    Load-aware version of ``wheel_lateral_slip``. At a given turn rate the side-slip speed is fixed by geometry,
-    but the side force (friction) scales with the load on the wheel, so this term falls when the policy unloads
-    or briefly lifts the wheels that scrub, while rolling (no axle-direction motion) stays free.
-    ``max_force`` clips impact spikes of the contact force. ``axle_axis`` is the axle in the wheel body frame.
-    """
-    contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
-    asset: Articulation = env.scene[asset_cfg.name]
-
-    quat = asset.data.body_quat_w[:, asset_cfg.body_ids]  # (N, B, 4)
-    axle_b = torch.tensor(axle_axis, device=env.device, dtype=quat.dtype).expand(quat.shape[:-1] + (3,))
-    axle_w = math_utils.quat_apply(quat.reshape(-1, 4), axle_b.reshape(-1, 3)).reshape(axle_b.shape)
-    vel = asset.data.body_lin_vel_w[:, asset_cfg.body_ids]  # wheel centre velocity (N, B, 3)
-    force = contact_sensor.data.net_forces_w[:, sensor_cfg.body_ids]  # (N, B, 3)
-    slip = torch.abs(torch.sum(vel * axle_w, dim=-1))
-    side_force = torch.abs(torch.sum(force * axle_w, dim=-1)).clamp(max=max_force)
-    reward = torch.sum(side_force * slip, dim=1)
     if scale_by_gait_level:
         reward = reward * get_gait_level_tensor(env)
     return reward
@@ -1099,9 +1067,6 @@ def upward(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("r
     return reward
 
 
-
-
-
 def base_height_l2(
     env: ManagerBasedRLEnv,
     target_height: float,
@@ -1148,23 +1113,6 @@ def ang_vel_xy_l2(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntit
     asset: RigidObject = env.scene[asset_cfg.name]
     reward = torch.sum(torch.square(asset.data.root_ang_vel_b[:, :2]), dim=1)
     # reward *= torch.clamp(-env.scene["robot"].data.projected_gravity_b[:, 2], 0, 0.7) / 0.7
-    return reward
-
-
-def ang_vel_xy_l1(
-    env: ManagerBasedRLEnv,
-    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
-    scale_by_gait_level: bool = False,
-) -> torch.Tensor:
-    """Penalize xy-axis base angular velocity using an L1 kernel (|wx| + |wy|).
-
-    Unlike the L2 version, the gradient does not vanish near zero, so small wobble is still penalised.
-    With ``scale_by_gait_level`` the penalty ramps in with the terrain curriculum (see ``gait_level``).
-    """
-    asset: RigidObject = env.scene[asset_cfg.name]
-    reward = torch.sum(torch.abs(asset.data.root_ang_vel_b[:, :2]), dim=1)
-    if scale_by_gait_level:
-        reward = reward * get_gait_level_tensor(env)
     return reward
 
 
