@@ -77,3 +77,19 @@ class DeeproboticsM20Turn0PPORunnerCfg(DeeproboticsM20RoughPPORunnerCfg):
     def __post_init__(self):
         super().__post_init__()
         self.experiment_name = "deeprobotics_m20_turn0"
+
+
+@configclass
+class DeeproboticsM20Turn0LiftPPORunnerCfg(DeeproboticsM20Turn0PPORunnerCfg):
+    def __post_init__(self):
+        super().__post_init__()
+        self.experiment_name = "deeprobotics_m20_turn0lift"
+        self.max_iterations = 3000
+        self.algorithm.entropy_coef = 0.006
+
+
+@configclass
+class DeeproboticsM20Turn0HeightPPORunnerCfg(DeeproboticsM20Turn0LiftPPORunnerCfg):
+    def __post_init__(self):
+        super().__post_init__()
+        self.experiment_name = "deeprobotics_m20_turn0height"

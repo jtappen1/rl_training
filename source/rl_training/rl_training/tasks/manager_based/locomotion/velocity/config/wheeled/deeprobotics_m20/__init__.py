@@ -88,3 +88,26 @@ gym.register(
         "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20RoughPPORunnerCfg",
     },
 )
+
+
+# Turn0Lift: targeted hipx effort/smoothing and terrain-relative diagonal lifts.
+gym.register(
+    id="Rough-Deeprobotics-M20-Turn0Lift-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.turn0lift_env_cfg:DeeproboticsM20Turn0LiftEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn0LiftPPORunnerCfg",
+    },
+)
+
+# Turn0Height: posture penalties replaced by body height and wheel footprint, with a stronger lift.
+gym.register(
+    id="Rough-Deeprobotics-M20-Turn0Height-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.turn0height_env_cfg:DeeproboticsM20Turn0HeightEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn0HeightPPORunnerCfg",
+    },
+)
