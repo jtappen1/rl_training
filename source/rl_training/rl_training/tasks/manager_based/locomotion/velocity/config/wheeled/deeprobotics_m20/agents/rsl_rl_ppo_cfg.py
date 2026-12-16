@@ -100,3 +100,12 @@ class DeeproboticsM20Turn0HeightPPORunnerCfg(DeeproboticsM20Turn0LiftPPORunnerCf
             use_data_augmentation=True, use_mirror_loss=False, data_augmentation_func=compute_symmetric_states
         )
 
+
+@configclass
+class DeeproboticsM20Smooth0PPORunnerCfg(DeeproboticsM20Turn0HeightPPORunnerCfg):
+    """Turn0Height settings (3000 iterations, entropy 0.006, mirrored data); separate log directory."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.experiment_name = "deeprobotics_m20_smooth0"
+

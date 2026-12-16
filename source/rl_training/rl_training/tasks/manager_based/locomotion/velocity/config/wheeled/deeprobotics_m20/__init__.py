@@ -111,3 +111,14 @@ gym.register(
         "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Turn0HeightPPORunnerCfg",
     },
 )
+
+# Smooth0: Turn0Height retuned for skid-steer turning and smoother actions; no lift reward.
+gym.register(
+    id="Rough-Deeprobotics-M20-Smooth0-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.smooth0_env_cfg:DeeproboticsM20Smooth0EnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:DeeproboticsM20Smooth0PPORunnerCfg",
+    },
+)
