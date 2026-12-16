@@ -168,6 +168,9 @@ def finalize(result: dict) -> dict:
             s["mean_ss_err_wz"] = _mean([_get(c, "ss_err_wz", "mean") for c in tc.values()])
         elif test == "terrain":
             s["mean_success_pct"] = _mean([c.get("success_pct") for c in tc.values()])
+        elif test == "terrain_turn":
+            s["mean_success_pct"] = _mean([c.get("success_pct") for c in tc.values()])
+            s["mean_ss_err_wz"] = _mean([_get(c, "ss_err_wz", "mean") for c in tc.values()])
         elif test == "robustness":
             s["mean_tracking_err_increase"] = _mean([c.get("tracking_err_increase") for c in tc.values()])
         summary[test] = s
@@ -175,8 +178,9 @@ def finalize(result: dict) -> dict:
 
     # -- hardware, per test and over all tests
     hw_raw = result["hardware_raw"]
+    overall_raw = [r for t, r in hw_raw.items() if t not in S.HARDWARE_EXCLUDED_TESTS]
     result["hardware"] = {
-        "overall": _hardware(list(hw_raw.values()), meta) if hw_raw else None,
+        "overall": _hardware(overall_raw, meta) if overall_raw else None,
         "per_test": {t: _hardware([r], meta) for t, r in hw_raw.items()},
     }
 
@@ -229,6 +233,15 @@ def scored_metrics(result: dict) -> dict:
     for case, c in cases.get("terrain", {}).items():
         add(f"terrain.{case}.success_pct", c.get("success_pct"), "higher", "%")
         add(f"terrain.{case}.ss_err_vx", _get(c, "ss_err_vx", "mean"), "lower", "m/s")
+
+    for case, c in cases.get("terrain_turn", {}).items():
+        add(f"terrain_turn.{case}.success_pct", c.get("success_pct"), "higher", "%")
+        add(f"terrain_turn.{case}.turned_pct", _get(c, "turned_pct", "mean"), "higher", "%")
+        add(f"terrain_turn.{case}.ss_err_wz", _get(c, "ss_err_wz", "mean"), "lower", "rad/s")
+        add(f"terrain_turn.{case}.drift_m", _get(c, "drift_m", "mean"), "lower", "m")
+    if "terrain_turn" in summary:
+        add("terrain_turn.mean_success_pct", summary["terrain_turn"].get("mean_success_pct"), "higher", "%")
+        add("terrain_turn.mean_ss_err_wz", summary["terrain_turn"].get("mean_ss_err_wz"), "lower", "rad/s")
 
     hw = _get(result, "hardware", "overall")
     if hw:

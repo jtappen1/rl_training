@@ -59,16 +59,23 @@ def label_of(policy: Path) -> str:
 
 def run_eval(policy: Path, eval_pass: str, args, passthrough: list[str]) -> Path:
     out = result_path(policy, eval_pass)
+    tests = list(args.tests)
+    existing = None
     if out.exists() and not args.force:
-        print(f"[suite] reuse {out}")
-        return out
+        existing = R.load(out)
+        tests = [t for t in tests if t not in existing["meta"]["tests_run"]]
+        if not tests:
+            print(f"[suite] reuse {out}")
+            return out
+        print(f"[suite] {out} lacks {' '.join(tests)}: running only those and merging", flush=True)
     epc = (args.envs_per_case_nominal if eval_pass == "nominal" else args.envs_per_case_randomized) or (
         DEFAULT_ENVS_PER_CASE[eval_pass]
     )
-    chunks = S.pack_tests(epc, args.max_envs, args.tests)
+    chunks = S.pack_tests(epc, args.max_envs, tests)
+    direct = len(chunks) == 1 and existing is None  # single chunk, nothing to merge: write straight to out
     parts = []
     for i, tests in enumerate(chunks):
-        part = out if len(chunks) == 1 else out.with_suffix(f".part{i}.json")
+        part = out if direct else out.with_suffix(f".part{i}.json")
         cmd = [
             sys.executable, str(EVAL_SCRIPT),
             "--checkpoint", str(policy),
@@ -88,8 +95,8 @@ def run_eval(policy: Path, eval_pass: str, args, passthrough: list[str]) -> Path
         if not part.exists():
             raise RuntimeError(f"m20_eval.py exited without writing {part}")
         parts.append(part)
-    if len(chunks) > 1:
-        R.save(R.merge([R.load(p) for p in parts]), out)
+    if not direct:
+        R.save(R.merge(([existing] if existing is not None else []) + [R.load(p) for p in parts]), out)
         for p in parts:
             p.unlink()
     print(f"[suite] wrote {out}")

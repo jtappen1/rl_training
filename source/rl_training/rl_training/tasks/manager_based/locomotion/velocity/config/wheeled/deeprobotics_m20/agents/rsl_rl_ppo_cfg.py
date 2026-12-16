@@ -5,7 +5,9 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from isaaclab.utils import configclass
-from isaaclab_rl.rsl_rl import RslRlOnPolicyRunnerCfg, RslRlPpoActorCriticCfg, RslRlPpoAlgorithmCfg
+from isaaclab_rl.rsl_rl import RslRlOnPolicyRunnerCfg, RslRlPpoActorCriticCfg, RslRlPpoAlgorithmCfg, RslRlSymmetryCfg
+
+from ..symmetry import compute_symmetric_states
 
 
 @configclass
@@ -77,3 +79,33 @@ class DeeproboticsM20Turn0PPORunnerCfg(DeeproboticsM20RoughPPORunnerCfg):
     def __post_init__(self):
         super().__post_init__()
         self.experiment_name = "deeprobotics_m20_turn0"
+
+
+@configclass
+class DeeproboticsM20Turn0LiftPPORunnerCfg(DeeproboticsM20Turn0PPORunnerCfg):
+    def __post_init__(self):
+        super().__post_init__()
+        self.experiment_name = "deeprobotics_m20_turn0lift"
+        self.max_iterations = 3000
+        self.algorithm.entropy_coef = 0.006
+
+
+@configclass
+class DeeproboticsM20Turn0HeightPPORunnerCfg(DeeproboticsM20Turn0LiftPPORunnerCfg):
+    def __post_init__(self):
+        super().__post_init__()
+        self.experiment_name = "deeprobotics_m20_turn0height"
+        # Run 7: train on every batch twice, as recorded and mirrored left/right, so left and right turns match.
+        self.algorithm.symmetry_cfg = RslRlSymmetryCfg(
+            use_data_augmentation=True, use_mirror_loss=False, data_augmentation_func=compute_symmetric_states
+        )
+
+
+@configclass
+class DeeproboticsM20Smooth0PPORunnerCfg(DeeproboticsM20Turn0HeightPPORunnerCfg):
+    """Turn0Height settings (3000 iterations, entropy 0.006, mirrored data); separate log directory."""
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.experiment_name = "deeprobotics_m20_smooth0"
+

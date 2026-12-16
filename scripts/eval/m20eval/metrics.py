@@ -170,6 +170,18 @@ def case_metrics(sc: S.Scenario, log: ScenarioLog) -> tuple[dict, dict]:
             n_counted = int(counted.sum())
             out["success_pct"] = 100.0 * n_success / n_counted if n_counted else float("nan")
 
+        if sc.test == "terrain_turn":
+            wz_cmd = sc.segments[0][1][2]
+            dyaw = heading[h0:h1] - heading[h0 - 1 : h1 - 1]
+            dyaw = torch.atan2(torch.sin(dyaw), torch.cos(dyaw))  # unwrap step by step
+            turned = dyaw.sum(dim=0)  # (n_valid,) rad, signed
+            commanded = wz_cmd * hold_s
+            out["turned_pct"] = stats(100.0 * turned / commanded)
+            out["drift_m"] = stats(torch.linalg.norm(disp, dim=-1))
+            n_success = int((turned / commanded >= S.TURN_MIN_FRACTION).sum())  # falls count as failures
+            n_counted = int(counted.sum())
+            out["success_pct"] = 100.0 * n_success / n_counted if n_counted else float("nan")
+
     elif sc.kind == "step":
         k0 = settle + _steps(sc.segments[0][0], dt)
         k1 = k0 + _steps(sc.segments[1][0], dt)

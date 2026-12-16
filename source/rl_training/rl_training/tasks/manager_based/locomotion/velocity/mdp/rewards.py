@@ -124,6 +124,7 @@ def _get_action_term_slice(env: ManagerBasedRLEnv, action_term_name: str) -> sli
         )
     return cache[action_term_name]
 
+
 def contact_forces(env: ManagerBasedRLEnv, threshold: float, sensor_cfg: SceneEntityCfg) -> torch.Tensor:
     """Penalize contact force violations (curriculum-scaled by gait_level)."""
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
@@ -582,8 +583,6 @@ def feet_air_time_variance_penalty(env: ManagerBasedRLEnv, sensor_cfg: SceneEnti
     # print(last_contact_time, "last contact time")
     # reward *= torch.clamp(-env.scene["robot"].data.projected_gravity_b[:, 2], 0, 0.7) / 0.7
     return reward
-
-
 
 
 def feet_contact(
@@ -1068,9 +1067,6 @@ def upward(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("r
     return reward
 
 
-
-
-
 def base_height_l2(
     env: ManagerBasedRLEnv,
     target_height: float,
@@ -1322,6 +1318,7 @@ def rotation_gait_status(
     target_height: float = 0.05,
     lin_vel_threshold: float = 0.5,
     ang_vel_threshold: float = 0.05,
+    require_air: bool = False,
 ) -> torch.Tensor:
     """Reward alternating contact pattern during rotation.
 
@@ -1330,6 +1327,9 @@ def rotation_gait_status(
     by at least `target_height` above the grounded group.
 
     Groups are diagonal leg pairs (e.g., FL+HR vs FR+HL).
+
+    ``require_air``: the lifted group must also be out of contact. Without it, on rough ground a grounded
+    pair standing on a bump can count as "lifted" when ``target_height`` is small.
     """
     # Cache body IDs on first call
     cache_key = "_rotation_gait_status_cache"
@@ -1378,6 +1378,10 @@ def rotation_gait_status(
     # Pattern 2: Group B grounded, Group A lifted
     b_grounded = group_b_contact.all(dim=1).float()  # [N]
     pattern_2 = b_grounded * (mean_z_a - mean_z_b > target_height).float()
+
+    if require_air:
+        pattern_1 = pattern_1 * (~group_b_contact).all(dim=1).float()
+        pattern_2 = pattern_2 * (~group_a_contact).all(dim=1).float()
 
     # Reward is max of either valid pattern
     reward = torch.maximum(pattern_1, pattern_2)

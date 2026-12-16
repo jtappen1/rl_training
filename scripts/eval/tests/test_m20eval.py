@@ -145,6 +145,33 @@ def test_terrain_success_needs_progress():
     assert m["success_pct"] == 50.0
 
 
+def test_terrain_turn_counts_wrapped_yaw_and_stalls():
+    sc = _scenario("terrain_turn", "rough_medium_wz_+2.00")
+    hold_start = int(round(S.SETTLE_S / DT))
+
+    def stall(cmd, T, n):
+        v = cmd.unsqueeze(1).repeat(1, n, 1)
+        v[hold_start:, 0, 2] = 0.0  # env 0 never turns
+        v[hold_start:, 1, 2] = 0.5  # env 1 turns at a quarter of the command
+        return v
+
+    log = _log(sc, vel_fn=stall)
+    # world yaw from the yaw rate, wrapped to [-pi, pi] as the simulator reports it
+    yaw = torch.cumsum(log.vel[..., 2], dim=0) * DT
+    log.heading = torch.atan2(torch.sin(yaw), torch.cos(yaw))
+    m, _ = M.case_metrics(sc, log)
+    assert m["success_pct"] == 50.0  # envs 2 and 3 track 2 rad/s (20 rad over the hold, several wraps)
+    assert m["turned_pct"]["max"] == pytest.approx(100.0, abs=1.0)
+    assert m["turned_pct"]["min"] == pytest.approx(0.0, abs=1e-6)
+    assert m["drift_m"]["max"] == pytest.approx(0.0, abs=1e-6)
+
+
+def test_terrain_turn_excluded_from_overall_hardware():
+    assert "terrain_turn" in S.HARDWARE_EXCLUDED_TESTS
+    assert all(s.terrain == "rough_medium" and s.segments[0][1][:2] == (0.0, 0.0)
+               for s in S.build_scenarios(["terrain_turn"]))
+
+
 def test_pack_tests_respects_budget():
     chunks = S.pack_tests(512, 8192)
     assert sorted(t for c in chunks for t in c) == sorted(S.TESTS)
@@ -207,7 +234,7 @@ def test_merge_parts_equals_single_run(tmp_path):
     full = _fake_result(0.9)
     # robustness and its reference case (linear_tracking) in different parts
     a = _subset(full, ["linear_tracking", "yaw_tracking", "standstill"])
-    b = _subset(full, ["robustness", "step_response", "terrain"])
+    b = _subset(full, ["robustness", "step_response", "terrain", "terrain_turn"])
     assert b["cases"]["robustness"]["push_0.5mps"]["tracking_err_increase"] is None
     merged = R.merge([a, b])
     assert merged["scored"].keys() == full["scored"].keys()
