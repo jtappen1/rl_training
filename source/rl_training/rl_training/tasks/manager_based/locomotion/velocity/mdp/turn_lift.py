@@ -160,20 +160,31 @@ def _wheel_offset(env, asset_cfg, nominal_xy):
     return xy - torch.tensor(nominal_xy, device=xy.device, dtype=xy.dtype)
 
 
+def _turning_in_place(env, command_name, lin_threshold=0.1, ang_threshold=0.1):
+    """(N,) True where the command is a turn in place (same gate as ``terrain_diagonal_lift``)."""
+    cmd = env.command_manager.get_command(command_name)
+    return (cmd[:, :2].norm(dim=1) < lin_threshold) & (cmd[:, 2].abs() > ang_threshold)
+
+
 def wheel_footprint_l2(
     env, asset_cfg, nominal_xy, deadband, height_sensor_names=None, uneven_threshold=float("inf"), uneven_scale=1.0,
+    command_name=None, turn_extra_sideways=0.0,
 ):
     """Squared horizontal distance (m^2) of each wheel from its default place under the body, summed.
 
     Measured in the base frame. Free within ``deadband`` so the robot can step; beyond it, only the
     excess counts. One number is a circle; a pair is separate (forward, sideways) limits.
     ``nominal_xy`` follows the body order of ``asset_cfg`` (use preserve_order=True).
+    With a (forward, sideways) pair and ``command_name``, turns in place get ``turn_extra_sideways`` more sideways room.
     """
     error = _wheel_offset(env, asset_cfg, nominal_xy)
     if isinstance(deadband, (int, float)):
         excess = (error.norm(dim=-1, keepdim=True) - deadband).clamp(min=0)
     else:
-        excess = (error.abs() - torch.tensor(deadband, device=error.device, dtype=error.dtype)).clamp(min=0)
+        band = torch.tensor(deadband, device=error.device, dtype=error.dtype).repeat(error.shape[0], 1)
+        if command_name is not None and turn_extra_sideways:
+            band[:, 1] += turn_extra_sideways * _turning_in_place(env, command_name)
+        excess = (error.abs() - band[:, None]).clamp(min=0)
     cost = excess.square().sum(dim=(1, 2))
     if height_sensor_names is not None:
         cost = cost * _uneven_relief(_wheel_ground(env, height_sensor_names)[0], uneven_threshold, uneven_scale)
@@ -182,12 +193,24 @@ def wheel_footprint_l2(
 
 def wheel_sideways_l1(
     env, asset_cfg, nominal_xy, limit, height_sensor_names=None, uneven_threshold=float("inf"), uneven_scale=1.0,
+    command_name=None, turn_extra=0.0, outward_limit=None,
 ):
     """Sideways distance (m) of each wheel past ``limit`` from its default place, in or out, summed.
 
     Linear, so it bites right past the limit, where the squared footprint cost is still close to zero.
+    With ``command_name``, turns in place get a limit ``turn_extra`` wider.
+    With ``outward_limit``, wheels moving away from the body's center line use ``outward_limit`` instead, and
+    ``limit`` (with ``turn_extra``) applies only inward.
     """
-    cost = (_wheel_offset(env, asset_cfg, nominal_xy)[..., 1].abs() - limit).clamp(min=0).sum(dim=1)
+    lim = torch.full((env.num_envs, 1), float(limit), device=env.device)
+    if command_name is not None and turn_extra:
+        lim = lim + turn_extra * _turning_in_place(env, command_name)[:, None]
+    sideways = _wheel_offset(env, asset_cfg, nominal_xy)[..., 1]
+    if outward_limit is None:
+        cost = (sideways.abs() - lim).clamp(min=0).sum(dim=1)
+    else:
+        outward = sideways * torch.tensor(nominal_xy, device=env.device)[:, 1].sign()
+        cost = ((outward - outward_limit).clamp(min=0) + (-outward - lim).clamp(min=0)).sum(dim=1)
     if height_sensor_names is not None:
         cost = cost * _uneven_relief(_wheel_ground(env, height_sensor_names)[0], uneven_threshold, uneven_scale)
     return cost

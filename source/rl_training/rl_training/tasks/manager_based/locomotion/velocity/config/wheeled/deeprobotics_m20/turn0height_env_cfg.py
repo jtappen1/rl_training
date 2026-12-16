@@ -3,7 +3,9 @@
 Base: Turn0Lift. hipx/hipy/knee posture and joint_mirror are off. Body height and wheel footprint are on, both with
 a deadband and both relaxed on uneven ground. stand_still ignores in-place turns and is stronger, since the posture
 terms no longer hold the standing pose. Stronger lift. Run 6 added the sideways, standstill-outward and
-landing-speed penalties.
+landing-speed penalties. Run 7: 1 cm more sideways room when turning in place, sideways cost at full strength on
+uneven ground, half the landing-speed cost, and left/right mirrored training data (see the runner cfg). These are
+run 7's settings, the best policy on the robot.
 """
 from isaaclab.managers import RewardTermCfg as RewTerm, SceneEntityCfg
 from isaaclab.utils import configclass
@@ -31,10 +33,17 @@ FOOTPRINT_WEIGHT = -200.0
 # one is linear and starts at 4 cm: 1 cm past costs 0.1/s per wheel.
 SIDEWAYS_LIMIT = 0.04
 SIDEWAYS_WEIGHT = -10.0
+# Turning in place gets 1 cm more sideways room (about 6 cm), here and in the footprint deadband, so planted wheels
+# can follow the turn longer before they must lift or scrape. Run 6 scraped more than run 5 (0.20-0.28 m/s at 2 rad/s).
+TURN_EXTRA_SIDEWAYS = 0.01
+# Sideways cost on uneven ground. Run 6 (scale 0.1) pulled its front wheels 7 cm (15 deg ramp) and 11 cm (10 cm
+# stairs) closer together going down. Run 7 (1.0) cut that to 4 and 6 cm; the stairs-descent test fell from 91 % to
+# 21 %, but on the robot run 7 was the best policy. Forward/back reach and body height keep their relief.
+SIDEWAYS_UNEVEN_SCALE = 1.0
 STAND_STILL_WEIGHT = -3.0  # was -1
 # Extra cost at standstill for wheels more than 1 cm outward, so the legs step back in after a turn. Inward is free.
 STAND_OUTWARD_WEIGHT = -10.0
-LANDING_SPEED_WEIGHT = -5.0  # one wheel landing at 1 m/s costs 0.08; run 3 would pay 0.1/s turning at 1 rad/s
+LANDING_SPEED_WEIGHT = -2.5  # -5 in run 6: typical lift at 1 rad/s fell from 1.6 cm (run 5) to 1.25 cm
 # Height costs 5x less and footprint 10x less where the ground under the wheels differs by more than 8 cm, so the legs can
 # reach on stairs. Run 2 without this fell from 91 % to 43 % on 10 cm stairs. The medium rough terrain (noise
 # 1-8 cm) keeps the full cost.
@@ -77,6 +86,8 @@ class DeeproboticsM20Turn0HeightEnvCfg(DeeproboticsM20Turn0LiftEnvCfg):
                 "height_sensor_names": [f"turn_ground_{wheel}" for wheel in WHEELS],
                 "uneven_threshold": UNEVEN_THRESHOLD,
                 "uneven_scale": FOOTPRINT_UNEVEN_SCALE,
+                "command_name": "base_velocity",
+                "turn_extra_sideways": TURN_EXTRA_SIDEWAYS,
             },
         )
         wheels = SceneEntityCfg("robot", body_names=WHEELS, preserve_order=True)
@@ -88,7 +99,9 @@ class DeeproboticsM20Turn0HeightEnvCfg(DeeproboticsM20Turn0LiftEnvCfg):
                 "limit": SIDEWAYS_LIMIT,
                 "height_sensor_names": [f"turn_ground_{wheel}" for wheel in WHEELS],
                 "uneven_threshold": UNEVEN_THRESHOLD,
-                "uneven_scale": FOOTPRINT_UNEVEN_SCALE,
+                "uneven_scale": SIDEWAYS_UNEVEN_SCALE,
+                "command_name": "base_velocity",
+                "turn_extra": TURN_EXTRA_SIDEWAYS,
             },
         )
         self.rewards.stand_still_outward = RewTerm(
